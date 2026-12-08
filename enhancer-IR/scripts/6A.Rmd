@@ -111,13 +111,13 @@ p <- figure6A_summary %>%
   annotate("text",
            x = -230, y = 1.15,
            label = paste0("n=", n_expressed),
-           color = "#F8766D",
+           color = "#343A91",
            hjust = 0,
            size = 4.5) +
   annotate("text",
            x = -230, y = 1.05,
            label = paste0("n=", n_nonexpressed),
-           color = "#00BFC4",
+           color = "#B22222",
            hjust = 0,
            size = 4.5) +
   #Gene label 
@@ -134,19 +134,30 @@ p <- figure6A_summary %>%
   scale_x_continuous(breaks = c(-250, -150, -50, 50, 150, 250),
                      labels = c('-200', "-100", "Start", "End", "100", "200")) +
   scale_y_continuous(limits = c(0,NA),
-                     expand = expansion(mult = c(0, 0.05))) +
+                     expand = expansion(mult = c(0, 0.05)),
+                     breaks = seq(0, 1.5, 0.5)) +
   coord_cartesian(xlim = c(-280, 280)) +
   # Legend
   scale_color_manual(name = NULL,
-                     values = c("expressed" = "#F8766D",
-                                "non-expressed" = "#00BFC4"),
+                     values = c("expressed" = "#343A91",
+                                "non-expressed" = "#B22222"),
                      labels = c("expressed" = "Expressed genes",
                                 "non-expressed" = "Non-expressed genes")) +
   # Title
   labs(x = "Distance from nearest gene (kb)",
        y = "IR expression (cDNA/gDNA)",
        color = "Gene expression") +
-  theme_classic()
+  theme_classic() +
+  theme(
+  legend.position = "inside",
+  legend.position.inside = c(0.98, 0.98),
+  legend.justification = c(1, 1),
+  legend.title = element_blank(),
+  legend.background = element_rect(
+    fill = "white",
+    colour = NA
+  )
+)
 p
 ```
 
