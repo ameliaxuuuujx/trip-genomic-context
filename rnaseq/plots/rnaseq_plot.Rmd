@@ -230,6 +230,8 @@ ggplot(big, aes(x = distance / 1000, y = log2FC, colour = sig)) +
   )
 ```
 ```{r}
+
+#Plot V3: labeling a single gene the to_label was created by asking AI. 
 to_label <- tibble::tribble(
   ~symbol,   ~clone,
   "Kcnk5",    16,
@@ -254,9 +256,7 @@ big$label <- ifelse(
   NA
 )
 
-# Warn about any requested gene that was not found
-missing <- setdiff(key_label, key_big)
-if (length(missing) > 0) message("Not found in plot_data: ", paste(missing, collapse = ", "))
+
 
 # Draw significant points on top of non-significant ones
 big <- big[order(big$sig), ]
@@ -287,57 +287,8 @@ ggplot(big, aes(x = distance / 1000, y = log2FC, colour = sig)) +
 ```
 
 
-```{r}
-clone_of_interest <- 17
 
-big <- plot_data
 
-# Look up gene symbols from Ensembl IDs
-big$symbol <- mapIds(org.Mm.eg.db,
-                     keys = sub("\\..*$", "", big$gene),
-                     keytype = "ENSEMBL", column = "SYMBOL",
-                     multiVals = "first")
-
-# Label all significant genes in the chosen clone
-# (fall back to Ensembl ID if no symbol)
-big$label <- ifelse(
-  big$sig == "significant" & big$clone == clone_of_interest,
-  ifelse(is.na(big$symbol), big$gene, big$symbol),
-  NA
-)
-
-# Report how many genes were labelled
-n_lab <- sum(!is.na(big$label))
-message(n_lab, " significant gene(s) labelled in clone ", clone_of_interest)
-
-# Draw significant points on top of non-significant ones
-big <- big[order(big$sig), ]
-
-ggplot(big, aes(x = distance / 1000, y = log2FC, colour = sig)) +
-  geom_point(size = 1.5) +
-  geom_text_repel(aes(label = label), colour = "red", size = 6,
-                  fontface = "italic",
-                  na.rm = TRUE, max.overlaps = Inf,
-                  min.segment.length = 0, box.padding = 0.6,
-                  seed = 1, show.legend = FALSE) +
-  geom_vline(xintercept = 0, colour = "grey40") +
-  geom_hline(yintercept = 0, linetype = "dashed", colour = "deepskyblue3") +
-  scale_colour_manual(values = c("not significant" = "grey",
-                                 "significant" = "red")) +
-  coord_cartesian(xlim = c(-100, 100)) +
-  labs(x = "Distance from IR (kb)", y = "log2 (Fold change)",
-       title = paste0("Endogenous genes (significant genes labelled: clone ",
-                      clone_of_interest, ")")) +
-  theme_classic() +
-  theme(
-    plot.title = element_text(size = 24),
-    axis.text = element_text(size = 18, color = "black"),
-    axis.title.x = element_text(size = 24, margin = margin(t = 12)),
-    axis.title.y = element_text(size = 24, margin = margin(r = 12)),
-    axis.line = element_line(linewidth = 1),
-    axis.ticks = element_line(linewidth = 1)
-  )
-```
 
 
 
