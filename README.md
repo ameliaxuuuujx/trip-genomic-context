@@ -68,3 +68,10 @@ Use the published gene-level raw read counts from the 11 monoclonal mESC lines a
 
 ### Goal 3 (stretch): Integrate published Micro-C data for locus-specific visualization.
 As a stretch goal, we will visualize selected IRs at a locus-specific scale by incorporating published Micro-C data to examine 3D chromatin contacts in wild-type mESCs. We will use [resgen.io](http://resgen.io) to visualize processed IR coordinates together with H3K27ac and H3K4me3 bigWig tracks and a recent Micro-C dataset. The goal is to identify (1) representative loci that are consistent with the conclusions from the genome-wide analyses and (2) interesting loci that deviate from those trends for further inspection
+
+Presentation
+[Final Presentation](https://docs.google.com/presentation/d/1Dvdrusg-BKKrzLKAPkVM2cyj78BC7cYdcnLfFqimARw/edit?usp=sharing)
+
+[Examples for Goal 3](https://docs.google.com/presentation/d/1bQK1xlvica2XHwU101P9-esIgQbiB0Erq8Z5o7ssdic/edit?usp=sharing)
+
+
