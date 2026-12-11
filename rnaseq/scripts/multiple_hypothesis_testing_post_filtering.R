@@ -1,4 +1,4 @@
-#Applying Holm's correction to control for multiple-hypothesis testing. 
+#Multiple Hypothesis Testing (Holm's method) 
 
 #load libraries
 library(tidyr)
@@ -115,8 +115,13 @@ window_c26 <- separate(window_c26, gene_string,
                                 "pvalue", "padj", "symbol", "p_holm"),
                        sep = "_", convert = TRUE)
 
-#extract list of genes within the window of the IRs:
-window_list  <- mget(paste0("window_c", 16:26))
+#Clones to analyse (IRs are already filtered upstream by filter_intragenic_IRs.R)
+kept_clones <- 16:26
+
+#extract list of genes within the window of the IRs (kept clones only):
+window_list  <- mget(paste0("window_c", kept_clones))
+#extract list of genes within the window of the IRs (kept clones only):
+window_list  <- mget(paste0("window_c", kept_clones))
 window_genes <- unique(unlist(lapply(window_list, `[[`, "gene")))
 
 #length(window_genes) #1288 genes only
@@ -141,6 +146,9 @@ C26 <- read.delim("/Users/cmdb/trip-genomic-context/rnaseq/results/compile_deseq
 res_list <- list(C16, C17, C18, C19, C20, C21, C22, C23, C24, C25, C26)
 #Name the objects in the list 
 names(res_list) <- c("C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23", "C24", "C25", "C26")
+
+#Keep only the clones that passed the overlap filter
+res_list <- res_list[paste0("C", kept_clones)]
 
 #Confirm that the gene order is identical for each clone first
 all(sapply(res_list, function(res) identical(res[[1]], C16[[1]])))
@@ -179,7 +187,7 @@ hist(adjusted_p, breaks = 50,
 sum(adjusted_p < 0.05, na.rm = TRUE)
 
 #For every clone, add a column to the res_table.tsv of the C{clone}_holm. 
-adjusted_p_matrix <- matrix(adjusted_p, nrow = nrow(all_p_values), ncol = 11, byrow = FALSE)
+adjusted_p_matrix <- matrix(adjusted_p, nrow = nrow(all_p_values), ncol = length(res_list), byrow = FALSE)
 adjusted_df <- data.frame(gene = all_p_values$gene, adjusted_p_matrix)
 colnames(adjusted_df)[-1] <- paste0(names(res_list), "_holm")
 
@@ -189,17 +197,8 @@ for (name in names(res_list)) {
 }
 
 # extract back to individual objects
-C16 <- res_list[["C16"]]
-C17 <- res_list[["C17"]]
-C18 <- res_list[["C18"]]
-C19 <- res_list[["C19"]]
-C20 <- res_list[["C20"]]
-C21 <- res_list[["C21"]]
-C22 <- res_list[["C22"]]
-C23 <- res_list[["C23"]]
-C24 <- res_list[["C24"]]
-C25 <- res_list[["C25"]]
-C26 <- res_list[["C26"]]
+# (only kept clones are overwritten; filtered-out clones keep their original table)
+list2env(res_list, envir = .GlobalEnv)
 
 #Now that each table has padj and holms_padj I want to compare significance for each clone. 
 # check how many significant genes are lost after holm correction
@@ -234,7 +233,7 @@ for (name in names(res_list)) {
 }
 
 #Update bedtools window files
-for (cl in 16:26) {
+for (cl in kept_clones) {
   obj <- paste0("window_c", cl)
   df  <- get(obj)
   df$p_holm <- adjusted_df[[paste0("C", cl, "_holm")]][match(df$gene, adjusted_df$gene)]
@@ -244,6 +243,3 @@ for (cl in 16:26) {
               file = paste0("/Users/cmdb/trip-genomic-context/rnaseq/results/bedfiles/IR", cl, "_window_holm.tsv"),
               sep = "\t", row.names = FALSE, quote = FALSE)
 }
-
-
-

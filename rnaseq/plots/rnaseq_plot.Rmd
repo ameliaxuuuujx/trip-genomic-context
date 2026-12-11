@@ -134,44 +134,7 @@ ggplot(plot_data, aes(x = distance/1000,
   )
 
 ```
-```{r}
-exp_status <- read.delim("/Users/cmdb/trip-genomic-context/enhancer-IR/data/processed/gene-expression-status.tsv", sep = "\t")
 
-expressed_ids  <- exp_status$gene_id[exp_status$status == "expressed"]
-plot_data_expr <- plot_data[plot_data$gene %in% expressed_ids, ]
-
-#filter out the distance zero
-plot_data_expr <- subset(plot_data_expr, distance != 0) 
-
-```
-
-```{r}
-ggplot(plot_data_expr, aes(x = distance/1000,
-                      y = log2FoldChange,
-                      color = sig)) +
-  geom_point(size = 1) +
-  scale_color_manual(values = c("significant" = "red",
-                                "not significant" = "black"),
-                     labels = c("significant" = "p < 0.05",
-                                "not significant" = "p > 0.05")) +
-  geom_vline(xintercept = 0,
-             color = "grey40",
-             linewidth = 0.5) +
-  labs(title = "Endogenous genes",
-       x = "Distance from IR (kb)",
-       y = "log2 (Fold change)",
-       color = "") +
-  coord_cartesian(xlim = c(-100, 100)) +
-  scale_x_continuous(breaks = c(-100, -50, 0, 50, 100),
-                     labels = c("-100", "-50", "IR", "50", "100")) +
-  theme_classic() +
-  theme(
-    legend.position = c(0.85, 0.85),
-    legend.background = element_rect(color = "black"),
-    plot.title = element_text(hjust = 0.5)
-    
-  )
-```
 
 ```{r}
 write.table(plot_data,
@@ -182,21 +145,8 @@ write.table(plot_data,
 ```
 
 ```{r}
-big <- subset(plot_data, abs(log2FC) > 0.01)
 
-ggplot(big, aes(x = distance / 1000, y = log2FC, colour = sig)) +
-  geom_point(size = 1.5) +
-  geom_vline(xintercept = 0, colour = "grey40") +
-  geom_hline(yintercept = 0, linetype = "dashed", colour = "deepskyblue3") +
-  scale_colour_manual(values = c("not significant" = "black", "significant" = "red")) +
-  scale_x_continuous(limits = c(-100, 100)) +
-  labs(x = "Distance from IR (kb)", y = "log2 (Fold change)",
-       title = "Endogenous genes (|log2FC| > 0.01)") +
-  theme_classic()
-```
-```{r}
-
-big <- subset(plot_data, abs(log2FC) > 0.01)
+big <- subset(plot_data)
 
 # Look up gene symbols from Ensembl IDs
 big$symbol <- mapIds(org.Mm.eg.db,
@@ -214,16 +164,187 @@ big$label <- ifelse(
 
 ggplot(big, aes(x = distance / 1000, y = log2FC, colour = sig)) +
   geom_point(size = 1.5) +
-  geom_text_repel(aes(label = label), colour = "red", size = 2.8,
-                  fontface = "italic",
-                  na.rm = TRUE, max.overlaps = Inf,
-                  min.segment.length = 0, box.padding = 0.4) +
+  geom_text_repel(aes(label = label), colour = "red", size = 3,
+                 fontface = "italic",
+                 na.rm = TRUE, max.overlaps = Inf,
+                 min.segment.length = 0, box.padding = 0.4) +
   geom_vline(xintercept = 0, colour = "grey40") +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "deepskyblue3") +
-  scale_colour_manual(values = c("not significant" = "black", "significant" = "red")) +
+  scale_colour_manual(values = c("not significant" = "grey", "significant" = "red")) +
   scale_x_continuous(limits = c(-100, 100)) +
   labs(x = "Distance from IR (kb)", y = "log2 (Fold change)",
-       title = "Endogenous genes (|log2FC| > 0.01)") +
-  theme_classic()
+       title = "Endogenous genes") +
+  theme_classic()+
+  theme(
+    plot.title = element_text(size = 24),
+    axis.text = element_text(size = 18, color = "black"),
+    axis.title.x = element_text(size = 24, margin = margin(t = 12)),
+    axis.title.y = element_text(size = 24, margin = margin(r = 12)),
+    axis.line = element_line(linewidth = 1),
+    axis.ticks = element_line(linewidth = 1)
+  )
+
 ```
+```{r}
+
+big <- plot_data
+
+# Look up gene symbols from Ensembl IDs
+big$symbol <- mapIds(org.Mm.eg.db,
+                     keys = sub("\\..*$", "", big$gene),
+                     keytype = "ENSEMBL", column = "SYMBOL",
+                     multiVals = "first")
+
+# Label only Npw in clone 24
+big$label <- ifelse(
+  big$symbol %in% "Npc1l1" & big$clone == 20,
+  paste0(big$symbol, "\n(clone ", big$clone, ")"),
+  NA
+)
+
+# Draw significant points on top of non-significant ones
+big <- big[order(big$sig), ]
+
+ggplot(big, aes(x = distance / 1000, y = log2FC, colour = sig)) +
+  geom_point(size = 1.5) +
+  geom_text_repel(aes(label = label), colour = "red", size = 6,
+                  fontface = "italic",
+                  na.rm = TRUE, max.overlaps = Inf,
+                  min.segment.length = 0, box.padding = 0.6,
+                  show.legend = FALSE) +
+  geom_vline(xintercept = 0, colour = "grey40") +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "deepskyblue3") +
+  scale_colour_manual(values = c("not significant" = "grey",
+                                 "significant" = "red")) +
+  coord_cartesian(xlim = c(-100, 100)) +
+  labs(x = "Distance from IR (kb)", y = "log2 (Fold change)",
+       title = "Endogenous genes") +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 24),
+    axis.text = element_text(size = 18, color = "black"),
+    axis.title.x = element_text(size = 24, margin = margin(t = 12)),
+    axis.title.y = element_text(size = 24, margin = margin(r = 12)),
+    axis.line = element_line(linewidth = 1),
+    axis.ticks = element_line(linewidth = 1)
+  )
+```
+```{r}
+to_label <- tibble::tribble(
+  ~symbol,   ~clone,
+  "Kcnk5",    16,
+  "Saysd1",     16
+)
+
+big <- plot_data
+
+# Look up gene symbols from Ensembl IDs
+big$symbol <- mapIds(org.Mm.eg.db,
+                     keys = sub("\\..*$", "", big$gene),
+                     keytype = "ENSEMBL", column = "SYMBOL",
+                     multiVals = "first")
+
+# Label only the gene + clone pairs listed in to_label
+key_big   <- paste(big$symbol, big$clone)
+key_label <- paste(to_label$symbol, to_label$clone)
+
+big$label <- ifelse(
+  key_big %in% key_label,
+  paste0(big$symbol, "\n(clone ", big$clone, ")"),
+  NA
+)
+
+# Warn about any requested gene that was not found
+missing <- setdiff(key_label, key_big)
+if (length(missing) > 0) message("Not found in plot_data: ", paste(missing, collapse = ", "))
+
+# Draw significant points on top of non-significant ones
+big <- big[order(big$sig), ]
+
+ggplot(big, aes(x = distance / 1000, y = log2FC, colour = sig)) +
+  geom_point(size = 1.5) +
+  geom_text_repel(aes(label = label), colour = "red", size = 6,
+                  fontface = "italic",
+                  na.rm = TRUE, max.overlaps = Inf,
+                  min.segment.length = 0, box.padding = 0.6,
+                  seed = 1, show.legend = FALSE) +
+  geom_vline(xintercept = 0, colour = "grey40") +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "deepskyblue3") +
+  scale_colour_manual(values = c("not significant" = "grey",
+                                 "significant" = "red")) +
+  coord_cartesian(xlim = c(-100, 100)) +
+  labs(x = "Distance from IR (kb)", y = "log2 (Fold change)",
+       title = "Endogenous genes") +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 24),
+    axis.text = element_text(size = 18, color = "black"),
+    axis.title.x = element_text(size = 24, margin = margin(t = 12)),
+    axis.title.y = element_text(size = 24, margin = margin(r = 12)),
+    axis.line = element_line(linewidth = 1),
+    axis.ticks = element_line(linewidth = 1)
+  )
+```
+
+
+```{r}
+clone_of_interest <- 17
+
+big <- plot_data
+
+# Look up gene symbols from Ensembl IDs
+big$symbol <- mapIds(org.Mm.eg.db,
+                     keys = sub("\\..*$", "", big$gene),
+                     keytype = "ENSEMBL", column = "SYMBOL",
+                     multiVals = "first")
+
+# Label all significant genes in the chosen clone
+# (fall back to Ensembl ID if no symbol)
+big$label <- ifelse(
+  big$sig == "significant" & big$clone == clone_of_interest,
+  ifelse(is.na(big$symbol), big$gene, big$symbol),
+  NA
+)
+
+# Report how many genes were labelled
+n_lab <- sum(!is.na(big$label))
+message(n_lab, " significant gene(s) labelled in clone ", clone_of_interest)
+
+# Draw significant points on top of non-significant ones
+big <- big[order(big$sig), ]
+
+ggplot(big, aes(x = distance / 1000, y = log2FC, colour = sig)) +
+  geom_point(size = 1.5) +
+  geom_text_repel(aes(label = label), colour = "red", size = 6,
+                  fontface = "italic",
+                  na.rm = TRUE, max.overlaps = Inf,
+                  min.segment.length = 0, box.padding = 0.6,
+                  seed = 1, show.legend = FALSE) +
+  geom_vline(xintercept = 0, colour = "grey40") +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "deepskyblue3") +
+  scale_colour_manual(values = c("not significant" = "grey",
+                                 "significant" = "red")) +
+  coord_cartesian(xlim = c(-100, 100)) +
+  labs(x = "Distance from IR (kb)", y = "log2 (Fold change)",
+       title = paste0("Endogenous genes (significant genes labelled: clone ",
+                      clone_of_interest, ")")) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 24),
+    axis.text = element_text(size = 18, color = "black"),
+    axis.title.x = element_text(size = 24, margin = margin(t = 12)),
+    axis.title.y = element_text(size = 24, margin = margin(r = 12)),
+    axis.line = element_line(linewidth = 1),
+    axis.ticks = element_line(linewidth = 1)
+  )
+```
+
+
+
+
+
+
+
+
+
 

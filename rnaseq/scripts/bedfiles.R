@@ -125,7 +125,7 @@ print(summary_table)
 #################################
 
 #IR clones
-trip_data <- read.delim('/Users/cmdb/trip-genomic-context/rnaseq/data/results/bedfiles/trip_clone_IRs.txt',
+trip_data <- read.delim('/Users/cmdb/trip-genomic-context/rnaseq/data/trip_clone_IRs.txt',
                         header = TRUE,
                         sep = "\t")
 
@@ -155,7 +155,7 @@ for (clone in clones) {
     )
   # Save as IR{clone}.bed
   write.table(clone_data,
-              file = paste0("/Users/cmdb/trip-genomic-context/rnaseq/results/IR_", 
+              file = paste0("/Users/cmdb/trip-genomic-context/rnaseq/results/bedfiles/IR_", 
                             clone, ".bed"),
               quote = FALSE,
               sep = "\t",

@@ -1,0 +1,191 @@
+---
+title: "rnaseq_plot_nearest.Rmd"
+output: html_document
+date: "2026-12-01"
+---
+
+```{r}
+library(tidyverse)
+library(ggrepel)
+library(AnnotationDbi)
+library(org.Mm.eg.db)
+
+bed_dir  <- "/Users/cmdb/trip-genomic-context/rnaseq/results/bedfiles"
+out_dir  <- "/Users/cmdb/trip-genomic-context/rnaseq/results"
+exp_file <- "/Users/cmdb/trip-genomic-context/enhancer-IR/data/processed/gene-expression-status.tsv"
+```
+
+```{r}
+# Read the window tables for clones 16-26 and stack them, adding a clone column
+combined <- do.call(rbind, lapply(16:26, function(clone) {
+  obj <- read.delim(file.path(bed_dir, paste0("IR", clone, "_window_holm.tsv")),
+                    header = TRUE, sep = "\t")
+  obj$clone <- clone
+  obj
+}))
+```
+
+## Distance from IR
+
+```{r}
+combined <- combined %>%
+  dplyr::mutate(
+    raw_distance = dplyr::case_when(
+      IR_start >= gene_start & IR_start <= gene_end ~ 0,   # IR inside gene
+      IR_start < gene_start ~ IR_start - gene_start,
+      IR_start > gene_end   ~ IR_start - gene_end
+    ),
+    distance = dplyr::case_when(
+      raw_distance == 0  ~ 0,
+      gene_strand == "+" ~ raw_distance,
+      gene_strand == "-" ~ -raw_distance
+    ),
+    position = dplyr::case_when(
+      distance == 0 ~ "intragenic",
+      distance > 0  ~ "downstream",
+      distance < 0  ~ "upstream"
+    ),
+    log2FoldChange = as.numeric(log2FoldChange),
+    baseMean       = as.numeric(baseMean),
+    pvalue         = as.numeric(pvalue)
+  )
+```
+
+## Keep expressed genes
+
+```{r filter}
+# Drop genes without a p-value or with a non-finite fold change
+plot_data <- combined %>%
+  dplyr::filter(!is.na(pvalue), is.finite(log2FoldChange))
+
+# Keep only genes classified as "expressed"
+exp_status    <- read.delim(exp_file, sep = "\t")
+expressed_ids <- exp_status$gene_id[exp_status$status == "expressed"]
+
+plot_data_expr <- plot_data %>%
+  dplyr::mutate(gene_clean = sub("\\..*$", "", gene)) %>%
+  dplyr::filter(gene_clean %in% expressed_ids)
+
+cat("All genes:", nrow(plot_data), " Expressed:", nrow(plot_data_expr), "\n")
+```
+
+## Nearest non-overlapping gene per IR
+
+```{r nearest}
+# Closest expressed gene per IR that the IR does not sit inside
+nearest_no_overlap <- plot_data_expr %>%
+  dplyr::filter(distance != 0) %>%
+  dplyr::group_by(clone, barcode) %>%
+  dplyr::slice_min(abs(distance), n = 1, with_ties = FALSE) %>%
+  dplyr::ungroup()
+
+# IRs per clone
+nearest_no_overlap %>% dplyr::count(clone, name = "n_IRs")
+```
+
+## Holm correction on nearest non-overlapping genes only
+
+```{r}
+# One test per unique clone + gene
+# (a gene that is nearest to several IRs in the same clone is counted once)
+tests <- nearest_no_overlap %>%
+  dplyr::distinct(clone, gene, pvalue) %>%
+  dplyr::mutate(p_holm_nearest = p.adjust(pvalue, method = "holm"))
+
+nearest_no_overlap <- nearest_no_overlap %>%
+  dplyr::left_join(tests %>% dplyr::select(clone, gene, p_holm_nearest),
+                   by = c("clone", "gene")) %>%
+  dplyr::mutate(sig = ifelse(p_holm_nearest < 0.05, "significant", "not significant"))
+
+cat("Tests =", nrow(tests),
+    " Significant =", sum(tests$p_holm_nearest < 0.05, na.rm = TRUE), "\n")
+
+# Save
+write.table(nearest_no_overlap, file.path(out_dir, "plot_data_nearest_no_overlap_holm.tsv"),
+            sep = "\t", row.names = FALSE, quote = FALSE)
+```
+
+```{r}
+#Holm correction on nearest-gene tests only (p_holm_nearest).
+plot_ir <- function(df, title) {
+  df <- df %>% dplyr::arrange(sig)   # draw significant points on top
+
+  ggplot(df, aes(x = distance / 1000, y = log2FoldChange)) +
+    geom_vline(xintercept = 0, colour = "grey40", linewidth = 1) +
+    geom_hline(yintercept = 0, linetype = "dashed",
+               colour = "deepskyblue3", linewidth = 0.9) +
+    geom_point(aes(colour = sig), size = 2.5) +
+    scale_colour_manual(values = c("significant" = "red",
+                                   "not significant" = "grey50"),
+                        labels = c("significant" = "p < 0.05",
+                                   "not significant" = "p > 0.05"),
+                        name = NULL) +
+    guides(colour = guide_legend(override.aes = list(size = 4.5))) +
+    labs(title = "Endogenous genes",
+         x = "Distance from IR (kb)",
+         y = expression(log[2]~"(fold change)")) +
+    coord_cartesian(xlim = c(-100, 100)) +
+    scale_x_continuous(breaks = c(-100, -50, 0, 50, 100),
+                       labels = c("-100", "-50", "IR", "50", "100")) +
+    theme_classic() +
+    theme(
+      plot.title = element_text(size = 24, hjust = 0.5, face = "bold"),
+      axis.text = element_text(size = 18, colour = "black"),
+      axis.title.x = element_text(size = 24, margin = margin(t = 12)),
+      axis.title.y = element_text(size = 24, margin = margin(r = 12)),
+      axis.line = element_line(linewidth = 1),
+      axis.ticks = element_line(linewidth = 1),
+      axis.ticks.length = unit(0.25, "cm"),
+      legend.text = element_text(size = 15),
+      legend.position = "inside",
+      legend.position.inside = c(0.84, 0.9),
+      legend.background = element_rect(fill = alpha("white", 0.8), colour = NA)
+    )
+}
+```
+
+```{r plot-nearest-no-overlap, fig.width = 9, fig.height = 6.5}
+plot_ir(nearest_no_overlap, "Nearest non-overlapping expressed gene per IR")
+```
+
+```{r plot-no-overlap-labelled, fig.width = 9, fig.height = 6.5}
+# Nearest non-overlapping gene plot with significant genes labelled by symbol and clone
+nearest_no_overlap$symbol_lookup <- mapIds(org.Mm.eg.db,
+                                keys = nearest_no_overlap$gene_clean,
+                                keytype = "ENSEMBL", column = "SYMBOL",
+                                multiVals = "first")
+
+# Short one-line labels, e.g. "Gpbar1 (C24)"
+nearest_no_overlap$label <- ifelse(
+  nearest_no_overlap$sig == "significant",
+  paste0(ifelse(is.na(nearest_no_overlap$symbol_lookup), nearest_no_overlap$gene, nearest_no_overlap$symbol_lookup),
+         " (C", nearest_no_overlap$clone, ")"),
+  NA
+)
+
+plot_ir(nearest_no_overlap, "Nearest non-overlapping expressed gene per IR") +
+  geom_label_repel(aes(label = label), colour = "red3",
+                   fill = alpha("white", 0.85), label.size = 0,
+                   size = 5, fontface = "italic",
+                   na.rm = TRUE, max.overlaps = Inf,
+                   min.segment.length = 0, segment.colour = "red3",
+                   segment.size = 0.6, box.padding = 0.6,
+                   seed = 1, show.legend = FALSE)
+```
+
+```{r plot-no-overlap-one-gene, fig.width = 9, fig.height = 6.5}
+# Same plot, labelling a single gene (change gene and clone as needed)
+nearest_no_overlap$label_one <- ifelse(
+  nearest_no_overlap$symbol_lookup %in% "Zic3" & nearest_no_overlap$clone == 17,
+  paste0(nearest_no_overlap$symbol_lookup, " (C", nearest_no_overlap$clone, ")"),
+  NA
+)
+
+plot_ir(nearest_no_overlap, "Endogenous genes") +
+  geom_label_repel(aes(label = label_one), color = "red3",
+                   fill = alpha("white", 0.85), label.size = 0,
+                   size = 6, fontface = "italic",
+                   na.rm = TRUE, min.segment.length = 0,
+                   segment.colour = "red3", segment.size = 0.6,
+                   box.padding = 0.8, seed = 1, show.legend = FALSE)
+```
